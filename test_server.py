@@ -128,6 +128,14 @@ class Comments(unittest.TestCase):
         self.assertEqual(self.state(reviewThreads=thread(ALI)), "fail")
         self.assertEqual(self.state(reviewThreads=thread(MINE)), "wait")
 
+    def test_an_approved_pr_needs_no_answer(self):
+        thread = {"totalCount": 1, "nodes": [{"isResolved": False, "comments": {"nodes": [comment(ALI, "2026-11-19T10:00:00Z")]}}]}
+        approved = {"nodes": [review(ALI, "APPROVED", "2026-11-19T09:00:00Z")]}
+        c = server.comment_check(pr(reviewThreads=thread, reviewDecision="APPROVED", latestOpinionatedReviews=approved), ME)
+        self.assertEqual((c["state"], c["label"]), ("pass", "Onaylı"))
+        self.assertEqual(self.state(reviewThreads=thread, latestOpinionatedReviews=approved), "fail")
+        self.assertEqual(self.state(reviewThreads=thread, reviewDecision="CHANGES_REQUESTED", latestOpinionatedReviews=approved), "fail")
+
 
     def test_unread_threads_are_not_reported_as_answered(self):
         self.assertEqual(self.state(reviewThreads={"totalCount": 60, "nodes": []}), "unknown")

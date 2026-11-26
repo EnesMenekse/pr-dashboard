@@ -473,6 +473,9 @@ def comment_check(pr, me):
     if unanswered:
         _, who, at, text = max(unanswered)
         parts.append(f"{who} ({fmt_time(at)}): {text}")
+    if (parts or threads) and review_check(pr, me)["state"] == "pass":
+        left = " ".join(parts) or f"{len(threads)} review yorumu resolve edilmedi."
+        return chk("comments", "pass", "Onaylı", f"{left} PR onaylı ve değişiklik istenmedi, cevap şart değil.")
     if parts:
         return chk("comments", "fail", f"{len(open_threads) + len(unanswered)} cevap bekliyor", " ".join(parts))
     unread = pr["reviewThreads"]["totalCount"] - len(pr["reviewThreads"]["nodes"])
