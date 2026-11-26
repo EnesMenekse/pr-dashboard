@@ -1,0 +1,5 @@
+snapshot.json
+settings.sh
+rapor/
+__pycache__/
+*.zip

@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Açık PR'lı tasklarım</title>
+<script>document.documentElement.dataset.theme = localStorage.getItem('theme') === 'dark' ? 'dark' : 'light';</script>
+<style>
+  :root {
+    color-scheme: light;
+    --ground: #f2f2ee; --wash: #e9e9e4; --line: #cfcfca; --ink: #0f0f0f; --on-ink: #f2f2ee; --slate: #4b4b48;
+    --fail: #d94b4b; --pass: #23856b; --wait: #edb72f; --draft: #6b747e; --na: #dbdad3; --on-state: #fff; --on-wait: #0f0f0f; --bar: #0f0f0f; --on-bar: #f2f2ee; --pick: #f2f2ee;
+    --progress: #c9e4f8; --review: #a3d3f6; --on-review: #0c4160; --test: #c2e8e8; --uat: #95dbdb; --on-test: #004b4c; --pending: #cbe8d6; --release: #a6dbbb; --on-release: #0f492e;
+    --fail-text: #a93a3a; --pass-text: #1e745d; --wait-text: #7d5a00; --notice: #f4d7db;
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --ground: #262626; --wash: #303030; --line: #4a4a4a; --ink: #f2f2ee; --on-ink: #1c1c1c; --slate: #bdbdb8;
+    --fail: #9a4543; --pass: #326351; --wait: #cdab60; --draft: #4c535c; --na: #373737; --on-state: #f2f2ee; --bar: #444; --pick: #bdbdb8;
+    --progress: #263947; --review: #2a4d65; --on-review: #c4e3f9; --test: #1f3c3d; --uat: #195353; --on-test: #bce8e8; --pending: #273c30; --release: #2c533d; --on-release: #c6e8d3;
+    --fail-text: #e68888; --pass-text: #5ea693; --wait-text: #cdab60; --notice: #4d3034;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 15px/1.45 "Helvetica Neue", Helvetica, Arial, sans-serif; font-variant-numeric: tabular-nums; }
+  a { color: inherit; text-underline-offset: 3px; }
+  button { font: inherit; color: inherit; cursor: pointer; }
+  :focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+  ::selection { background: var(--ink); color: var(--on-ink); }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  .top, .page { max-width: 1320px; margin: 0 auto; padding: 0 32px; }
+  .top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 16px 32px; padding-top: 36px; padding-bottom: 22px; }
+  .page { padding-bottom: 64px; }
+  h1 { margin: 0; font-size: 30px; line-height: 1.1; font-weight: 700; letter-spacing: -.03em; }
+  h1::after { content: "."; color: var(--fail); }
+  .fresh { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; color: var(--slate); font-size: 14px; }
+  .fresh .old { background: var(--wait); color: var(--on-wait); padding: 2px 8px; }
+  .refresh, .theme { border: 0; padding: 12px 18px; font-weight: 600; }
+  .refresh { background: var(--ink); color: var(--on-ink); }
+  .refresh:hover { opacity: .86; }
+  .refresh:disabled { background: var(--wash); color: var(--slate); opacity: 1; cursor: default; }
+  .theme { display: flex; align-items: center; justify-content: center; gap: 7px; min-width: 136px; background: none; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--ink); }
+  .theme:hover { background: var(--wash); }
+  .theme svg { width: 15px; height: 15px; }
+  .stats { flex: 1 0 100%; color: var(--slate); font-size: 14px; }
+  .nums { display: flex; flex-wrap: wrap; gap: 6px 28px; margin-bottom: 12px; }
+  .num { display: flex; align-items: baseline; gap: 8px; }
+  .num b { color: var(--ink); font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.04em; }
+  .dist { display: flex; gap: 3px; height: 9px; }
+  .notice { margin: 0 0 16px; padding: 10px 14px; background: var(--notice); color: var(--fail-text); }
+
+  .grid { display: grid; grid-template-columns: minmax(230px, 1fr) repeat(4, minmax(104px, 128px)) minmax(104px, 172px) minmax(104px, 128px); gap: 4px; align-items: stretch; }
+  .head { position: sticky; top: 0; z-index: 1; background: var(--bar); color: var(--on-bar); font-size: 15px; font-weight: 700; }
+  .head > span { padding: 12px 10px 12px 24px; }
+  .head button { display: flex; align-items: center; gap: 7px; border: 0; background: none; padding: 12px 10px; text-align: left; }
+  .head button:hover { background: #ffffff24; }
+  .head button[aria-pressed="true"] { background: var(--pick); color: #0f0f0f; }
+  .head button:disabled { background: none; cursor: default; }
+  .head button:focus-visible { outline-color: var(--on-bar); outline-offset: -4px; }
+  .head button[aria-pressed="true"]:focus-visible { outline-color: #0f0f0f; }
+  .head svg { width: 13px; height: 13px; flex: none; }
+  .head .count { opacity: .75; }
+  .group { margin: 30px 0 0; background: var(--na); font-size: 20px; line-height: 1.2; font-weight: 700; letter-spacing: -.02em; }
+  .group + .group { margin-top: 6px; }
+  .head + .group { margin-top: 12px; }
+  .fold { display: flex; align-items: center; gap: 5px; width: 100%; border: 0; background: none; padding: 8px 5px; text-align: left; letter-spacing: inherit; }
+  .fold:hover { background: #0000000d; }
+  .fold .count { margin-left: 4px; }
+  .at-progress { background: var(--progress); color: var(--on-review); }
+  .at-review { background: var(--review); color: var(--on-review); }
+  .at-test { background: var(--test); color: var(--on-test); }
+  .at-uat { background: var(--uat); color: var(--on-test); }
+  .at-pending { background: var(--pending); color: var(--on-release); }
+  .at-release { background: var(--release); color: var(--on-release); }
+  .count { font-weight: 400; }
+  .task { border-bottom: 1px solid var(--line); }
+  .row { align-items: center; padding: 13px 0; cursor: pointer; }
+  .row:hover .toggle { color: var(--fail-text); }
+
+  .name { display: grid; grid-template-columns: 18px 1fr; gap: 0 6px; align-content: center; padding-right: 14px; }
+  .toggle { grid-column: 1 / -1; display: grid; grid-template-columns: subgrid; align-items: center; border: 0; background: none; padding: 0; text-align: left; font-weight: 700; font-size: 16px; letter-spacing: -.01em; }
+  .toggle svg, .fold svg { width: 14px; height: 14px; flex: none; transition: transform .12s; }
+  [aria-expanded="true"] > svg { transform: rotate(90deg); }
+  .title { grid-column: 2; color: var(--slate); font-size: 14px; line-height: 1.35; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .gate { grid-column: 2; color: var(--fail-text); font-size: 14px; font-weight: 600; }
+
+  .cell { display: flex; flex-direction: column; justify-content: center; min-height: 64px; padding: 7px 10px; font-size: 13.5px; line-height: 1.2; font-weight: 600; }
+  .cell .line { display: flex; align-items: center; gap: 7px; }
+  .cell svg, .why svg { width: 14px; height: 14px; flex: none; }
+  .cell .sub { margin: 2px 0 0 21px; font-size: 12.5px; font-weight: 500; }
+  .cell .col { display: none; }
+  .is-fail { background: var(--fail); color: var(--on-state); }
+  .is-pass { background: var(--pass); color: var(--on-state); }
+  .is-wait { background: var(--wait); color: var(--on-wait); }
+  .is-draft { background: var(--draft); color: var(--on-state); }
+  .is-na { background: var(--na); color: var(--slate); }
+  .is-unknown { box-shadow: inset 0 0 0 1px var(--ink); }
+
+  .panel { margin: 0 0 14px 24px; padding: 4px 20px 16px; background: var(--wash); }
+  .panel h3 { margin: 14px 0 4px; font-size: 15px; font-weight: 600; }
+  .panel h3 span { font-weight: 400; color: var(--slate); }
+  .why { list-style: none; margin: 0; padding: 0; max-width: 92ch; }
+  .why li { display: flex; gap: 9px; padding: 3px 0; overflow-wrap: anywhere; }
+  .why svg { margin-top: 4px; }
+  .why .t-fail svg, .why .t-fail b { color: var(--fail-text); }
+  .why .t-wait svg, .why .t-wait b { color: var(--wait-text); }
+  .why .t-pass svg, .why .t-pass b { color: var(--pass-text); }
+  .why .t-unknown svg, .why .t-unknown b, .why .t-note { color: var(--slate); }
+  .foot { margin: 24px 0 0; color: var(--slate); font-size: 14px; }
+
+  @media (max-width: 1020px) {
+    .top, .page { padding-left: 18px; padding-right: 18px; }
+    .top { padding-top: 26px; }
+    .head { display: none; }
+    .grid.row { grid-template-columns: repeat(6, 1fr); align-items: stretch; padding: 14px 0; }
+    .name { grid-column: 1 / -1; margin-bottom: 6px; }
+    .cell .col { display: block; margin-left: 21px; font-size: 12.5px; font-weight: 500; }
+    .panel { margin-left: 0; }
+  }
+  @media (max-width: 760px) { .grid.row { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 480px) { .grid.row { grid-template-columns: repeat(2, 1fr); } h1 { font-size: 26px; } }
+  @media (prefers-reduced-motion: reduce) { .toggle svg, .fold svg { transition: none; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Açık PR'lı tasklarım</h1>
+  <div class="fresh">
+    <span id="jira-time"></span>
+    <button id="refresh" class="refresh" type="button" hidden>Jira ve Vision'ı yenile</button>
+    <button id="theme" class="theme" type="button"></button>
+  </div>
+  <div id="stats" class="stats">GitHub okunuyor</div>
+</header>
+<div class="page">
+  <p id="notice" class="notice" role="alert" hidden></p>
+  <main id="board"></main>
+  <p id="foot" class="foot"></p>
+</div>
+<script>
+const PATHS = {
+  fail: 'M3 3 11 11M11 3 3 11', pass: 'M2 7.5 5.5 11 12 3.5', wait: 'M7 3.2V7L9.6 8.8M7 1.2a5.8 5.8 0 1 0 0 11.6 5.8 5.8 0 0 0 0-11.6',
+  unknown: 'M4.6 4.8C4.7 3.2 5.7 2.2 7.1 2.2s2.5.9 2.5 2.2c0 1.9-2.5 2-2.5 4M7.1 11.6v.2', open: 'M5 2.5 9.5 7 5 11.5', draft: 'M3 7H11', na: 'M7 2a5 5 0 1 0 0 10A5 5 0 0 0 7 2M3.5 3.5l7 7',
+  dark: 'M12 8.6A5.4 5.4 0 0 1 5.4 2 5.4 5.4 0 1 0 12 8.6Z', light: 'M7 4.4a2.6 2.6 0 1 0 0 5.2 2.6 2.6 0 0 0 0-5.2M7 .9v.9M7 12.2v.9M.9 7h.9M12.2 7h.9M2.7 2.7l.6.6M10.7 10.7l.6.6M11.3 2.7l-.6.6M3.3 10.7l-.6.6',
+};
+const GROUPS = [['problem', 'fail', 'sorunlu task'], ['waiting', 'wait', 'bekleyen task'], ['ready', 'pass', 'hazır task']];
+// Jira board 872 order; statuses not listed here belong to its To Do column and come first.
+const STATUSES = {
+  'in progress': 'progress', 'in review': 'review', 'in code review': 'review',
+  'ready to test': 'test', 'in testing': 'test', 'in auto testing': 'test', 'design uat': 'uat', 'uat reporter': 'uat', uat: 'uat', 'in security check': 'uat',
+  'pending for release': 'pending', 'awaiting release': 'release', 'ready for release': 'release', 'waiting for release': 'release',
+  'released on prod': 'release', done: 'release',
+};
+const $ = id => document.getElementById(id);
+const state = { data: null, open: new Set(), closed: new Set(JSON.parse(localStorage.getItem('closed') || '[]')), filter: '', shape: '', loading: false };
+
+function el(tag, attrs, ...children) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === 'href') { e.href = safeUrl(v); e.target = '_blank'; e.rel = 'noopener'; }
+    else e.setAttribute(k, v);
+  }
+  e.append(...children.filter(c => c !== null && c !== undefined && c !== false && c !== ''));
+  return e;
+}
+
+function icon(name) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const path = document.createElementNS(ns, 'path');
+  for (const [k, v] of Object.entries({ viewBox: '0 0 14 14', 'aria-hidden': 'true', fill: 'none', stroke: 'currentColor', 'stroke-width': '2.2', 'stroke-linecap': 'round', 'stroke-linejoin': 'round' })) svg.setAttribute(k, v);
+  path.setAttribute('d', PATHS[name]);
+  svg.append(path);
+  return svg;
+}
+
+function safeUrl(u) {
+  try { const x = new URL(u); return x.protocol === 'https:' ? x.href : '#'; } catch { return '#'; }
+}
+
+function ago(iso) {
+  const min = Math.round((Date.now() - new Date(iso)) / 60000);
+  if (min < 1) return 'az önce';
+  if (min < 60) return `${min} dk önce`;
+  return min < 1440 ? `${Math.round(min / 60)} saat önce` : `${Math.round(min / 1440)} gün önce`;
+}
+
+function notice(text) {
+  $('notice').hidden = !text;
+  $('notice').textContent = text || '';
+}
+
+function cell(c, label) {
+  const look = c.id === 'review' && c.state === 'na' ? 'draft' : c.state;
+  return el('div', { class: `cell is-${look}`, title: c.detail || '' },
+    el('span', { class: 'col' }, label),
+    el('span', { class: 'line' }, icon(look), el('span', { class: 'sr' }, `${label}: `), c.label),
+    c.sub && el('span', { class: 'sub' }, c.sub));
+}
+
+function why(checks, labels) {
+  const items = checks.filter(c => c.state !== 'na');
+  return el('ul', { class: 'why' }, ...items.map(c => el('li', { class: `t-${c.state}` }, icon(c.state),
+    el('span', {}, el('b', {}, `${labels[c.id]}: ${c.label}. `), c.detail))));
+}
+
+function panel(t, labels) {
+  const own = why(t.own, labels);
+  const note = text => own.append(el('li', { class: 't-note' }, el('span', {}, text)));
+  if (t.jira_gate) own.prepend(el('li', { class: 't-fail' }, icon('fail'), el('span', {}, el('b', {}, 'Jira geçişi bloklu. '), t.jira_gate)));
+  if (t.error) note(`Son yenileme başarısız: ${t.error}`);
+  if (t.last_comment) note(`Jira'da son yorum, ${t.last_comment.author}: ${t.last_comment.excerpt}`);
+  if (t.fetched_at) note(`Jira ve Vision verisi ${ago(t.fetched_at)} alındı.`);
+  return el('div', { class: 'panel', id: `panel-${t.key}` },
+    t.jira_url && el('h3', {}, el('a', { href: t.jira_url }, `${t.key} Jira'da`)), own,
+    ...t.prs.flatMap(p => [el('h3', {}, el('a', { href: p.url }, `${p.repo}#${p.number}`), el('span', {}, ` ${p.title}`)), why(p.checks, labels)]));
+}
+
+function taskRow(t, columns) {
+  const labels = Object.fromEntries(columns.map(c => [c.id, c.label]));
+  const open = state.open.has(t.key);
+  const toggle = el('button', { class: 'toggle', type: 'button', 'data-key': t.key, 'aria-expanded': String(open), 'aria-controls': `panel-${t.key}` },
+    icon('open'), el('span', {}, t.key));
+  const row = el('div', { class: 'grid row' },
+    el('div', { class: 'name' }, toggle, el('span', { class: 'title' }, t.title), t.jira_gate && el('span', { class: 'gate' }, 'Jira geçişi bloklu')),
+    ...t.columns.map(c => cell(c, labels[c.id])));
+  row.addEventListener('click', () => {
+    if (!state.open.delete(t.key)) state.open.add(t.key);
+    render();
+  });
+  return el('article', { class: 'task' }, row, open && panel(t, labels));
+}
+
+function stats(by, groups) {
+  if (!groups.length) return ["Açık PR'ı olan task yok"];
+  return [
+    el('div', { class: 'nums' }, ...groups.map(([id, , label]) => el('div', { class: 'num' }, el('b', {}, String(by[id].length)), label))),
+    el('div', { class: 'dist', 'aria-hidden': 'true' }, ...groups.map(([id, tone]) => el('i', { class: `is-${tone}`, style: `flex: ${by[id].length}` })))];
+}
+
+function needs(t, column) {
+  return ['fail', 'wait', 'unknown'].includes(t.columns.find(c => c.id === column).state);
+}
+
+function head(tasks, columns) {
+  return el('div', { class: 'grid head' }, el('span', {}, 'Task'), ...columns.map(c => {
+    const on = state.filter === c.id;
+    const count = tasks.filter(t => needs(t, c.id)).length;
+    const button = el('button', { type: 'button', 'data-column': c.id, 'aria-pressed': String(on),
+      title: on ? 'Filtreyi kaldır' : `Yalnızca ${c.label} sütununda işi olan taskları göster` },
+      c.label, on ? icon('fail') : el('span', { class: 'count' }, String(count)));
+    button.disabled = !count && !on;
+    button.addEventListener('click', () => {
+      state.filter = on ? '' : c.id;
+      render();
+    });
+    return button;
+  }));
+}
+
+function section(label, list, columns) {
+  const open = !state.closed.has(label);
+  const button = el('button', { type: 'button', class: 'fold', 'data-section': label, 'aria-expanded': String(open) },
+    icon('open'), label, el('span', { class: 'count' }, String(list.length)));
+  button.addEventListener('click', () => {
+    if (!state.closed.delete(label)) state.closed.add(label);
+    localStorage.setItem('closed', JSON.stringify([...state.closed]));
+    render();
+  });
+  return [el('h2', { class: `group at-${STATUSES[label.toLowerCase()]}` }, button), ...(open ? list.map(t => taskRow(t, columns)) : [])];
+}
+
+function render() {
+  const { tasks, columns, hidden } = state.data;
+  const [focus] = Object.entries(document.activeElement?.dataset || {});
+  const by = Object.fromEntries(GROUPS.map(([id]) => [id, tasks.filter(t => t.group === id)]));
+  $('stats').replaceChildren(...stats(by, GROUPS.filter(([id]) => by[id].length)));
+  const rank = t => Object.keys(STATUSES).indexOf((t.jira_status || '').toLowerCase());
+  const shown = tasks.filter(t => !state.filter || needs(t, state.filter)).sort((a, b) => rank(a) - rank(b));
+  $('board').replaceChildren(
+    head(tasks, columns),
+    ...[...Map.groupBy(shown, t => t.jira_status || 'Jira durumu yok')].flatMap(([label, list]) => section(label, list, columns)),
+    shown.length || !tasks.length ? '' : el('p', { class: 'foot' }, 'Bu sütunda işi olan task kalmadı.'));
+  $('foot').textContent = hidden ? `${hidden} task Jira'da Rejected olduğu için gizli.` : '';
+  if (focus) document.querySelector(`#board [data-${focus[0]}="${CSS.escape(focus[1])}"]`)?.focus({ preventScroll: true });
+}
+
+function times() {
+  const { tasks, jira } = state.data;
+  const at = tasks.map(t => t.fetched_at).filter(Boolean).sort()[0];
+  $('jira-time').hidden = jira.live;
+  $('jira-time').textContent = `Jira ve Vision ${at ? ago(at) : 'henüz okunmadı'}`;
+  $('jira-time').className = !at || Date.now() - new Date(at) > 12 * 3600e3 ? 'old' : '';
+}
+
+async function load() {
+  if (state.loading) return;
+  state.loading = true;
+  try {
+    const res = await fetch('/api/tasks');
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || res.statusText);
+    if (!data.jira) throw new Error('sunucu eski sürümde çalışıyor, terminalde durdurup yeniden başlat');
+    state.data = data;
+    const failed = data.tasks.filter(t => t.error);
+    notice([
+      data.github_error && `GitHub okunamadı, ${ago(data.generated_at)} okunan veri gösteriliyor. ${data.github_error}.`,
+      data.jira.error && `Jira okunamadı, ${data.jira.at ? ago(data.jira.at) : 'daha önce'} okunan veri gösteriliyor. ${data.jira.error}.`,
+      failed.length && `${failed.length} taskın Jira ve Vision verisi son yenilemede okunamadı. ${[...new Set(failed.map(t => t.error))].join(' | ')}`,
+    ].filter(Boolean).join(' '));
+    const { running, done, total } = data.refresh;
+    $('refresh').hidden = data.jira.live;
+    $('refresh').disabled = running;
+    $('refresh').textContent = running ? `Yenileniyor ${done}/${total}` : "Jira ve Vision'ı yenile";
+    const shape = JSON.stringify([data.tasks, data.columns, data.hidden]);
+    if (shape !== state.shape) render();
+    state.shape = shape;
+    times();
+  } catch (e) {
+    if (!state.data) $('stats').textContent = '';
+    notice(`Yüklenemedi: ${e.message}`);
+  } finally {
+    state.loading = false;
+  }
+}
+
+$('refresh').addEventListener('click', async () => {
+  const res = await fetch('/api/refresh', { method: 'POST', headers: { 'X-Requested-With': 'pr-dashboard' } });
+  const data = await res.json();
+  if (data.error) notice(data.error);
+  else load();
+});
+
+function setTheme(theme) {
+  const other = theme === 'dark' ? 'light' : 'dark';
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem('theme', theme);
+  $('theme').replaceChildren(icon(other), other === 'dark' ? 'Koyu tema' : 'Açık tema');
+}
+$('theme').addEventListener('click', () => setTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'));
+setTheme(document.documentElement.dataset.theme);
+
+load();
+setInterval(() => { if (!document.hidden) load(); }, 3000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
