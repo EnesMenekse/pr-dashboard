@@ -87,6 +87,20 @@ class Ci(unittest.TestCase):
     def test_unread_checks_are_not_reported_as_passed(self):
         self.assertEqual(self.state(run("unit", "SUCCESS"), total=120)[0], "unknown")
 
+    def test_a_required_check_that_never_reported_is_waited_for(self):
+        c = server.ci_check(pr(commits=checks(run("unit", "SUCCESS")), required=["unit", "Vision", "qa/smoke"]))
+        self.assertEqual((c["state"], c["label"]), ("wait", "1 bekliyor"))
+        self.assertIn("Vision", c["detail"])
+        self.assertEqual(server.ci_check(pr(commits=checks(run("unit", "SUCCESS")), required=["unit"]))["state"], "pass")
+
+    def test_required_checks_are_read_once_and_a_failure_is_not_kept(self):
+        server._required.clear()
+        with mock.patch.object(server, "run", side_effect=[RuntimeError("down"), '["unit"]\n']) as call:
+            self.assertEqual(server.required_checks("o/r", "main"), [])
+            self.assertEqual(server.required_checks("o/r", "main"), ["unit"])
+            self.assertEqual(server.required_checks("o/r", "main"), ["unit"])
+        self.assertEqual(call.call_count, 2)
+
 
 class Review(unittest.TestCase):
     def check(self, *opinions, **over):
@@ -523,6 +537,19 @@ class Automation(unittest.TestCase):
         self.assertEqual(self.check({"smoke": "SUCCESS", "auto": "FAILURE"}), ("fail", "Kaldı"))
         self.assertEqual(self.check({"smoke": "ERROR", "auto": "SUCCESS"}), ("fail", "Kaldı"))
         self.assertEqual(self.check({"smoke": "PENDING", "auto": "SUCCESS"}), ("wait", "Koşuyor"))
+
+    def test_a_required_status_makes_automation_needed_outside_the_list(self):
+        c = server.automation_check(pr(history=history({}), required=["qa/smoke"],
+                                       repository={"nameWithOwner": "o/other", "name": "other"}), None)
+        self.assertEqual((c["state"], c["label"]), ("fail", "Koşulacak"))
+        self.assertEqual(self.check({}, repo="other"), ("na", "Gerekmiyor"))
+
+    def test_a_branch_that_requires_only_smoke_does_not_wait_for_automation(self):
+        smoke_only = lambda *commits: server.automation_check(pr(history=history(*commits), required=["qa/smoke"],
+                                                                  repository={"nameWithOwner": "o/other", "name": "other"}), None)
+        self.assertEqual(smoke_only({"smoke": "SUCCESS"})["state"], "pass")
+        self.assertEqual(smoke_only({"smoke": "SUCCESS"}, {})["label"], "Tekrar koş")
+        self.assertIn("smoke sonucu yok", smoke_only({})["detail"])
 
     def test_both_suites_are_needed(self):
         self.assertEqual(self.check({"auto": "SUCCESS"}), ("fail", "Smoke eksik"))

@@ -37,7 +37,7 @@ JIRA_TOKEN = os.environ.pop("JIRA_TOKEN", "")  # popped so that gh and claude do
 JIRA_ERRORS = {401: "Giriş kabul edilmedi, e-postayı, token'ı ve read:jira-work yetkisini kontrol et",
                403: "Token'ın bu veriyi okuma yetkisi yok", 429: "İstek sınırı doldu, bir dakika sonra yeniden denenecek"}
 JIRA_BROWSE = f"https://{JIRA_SITE}/browse/"
-# GitHub shows required checks only to admins, so each team names the repositories that must run these statuses.
+# Repositories that must run these statuses although their base branch does not require them.
 AUTOMATION_REPOS = env_set("AUTOMATION_REPOS")
 AUTOMATION_STATUSES = {"qa/smoke", "Automation Result"}
 KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
@@ -81,7 +81,7 @@ MARK_FIELDS = """
   statusCheckRollup{state contexts(first:1){checkRunCountsByState{state count}}}}}}
 """
 PR_FIELDS = """
- id number title url isDraft headRefName mergeable reviewDecision
+ id number title url isDraft headRefName baseRefName mergeable reviewDecision
  repository{nameWithOwner name}
  reviewRequests(first:10){nodes{requestedReviewer{__typename ... on User{login} ... on Team{name} ... on Bot{login}}}}
  latestOpinionatedReviews(first:30){nodes{state submittedAt author{login __typename}}}
@@ -153,6 +153,7 @@ Do not guess. If a call fails, set its *_ok flag to false and leave the fields i
 _refresh = {"running": False, "done": 0, "total": 0, "errors": [], "started_at": None, "finished_at": None}
 _lock = threading.Lock()
 _github = {"marks": {}, "prs": {}}
+_required = {}  # (repo, base branch) -> required check names, read again on every full read
 _jira = {}
 _last_keys = []
 _me = None
@@ -242,12 +243,28 @@ def read_details(ids):
     chunks = [ids[i:i + 5] for i in range(0, len(ids), 5)]
     with ThreadPoolExecutor(PARALLEL) as pool:
         pages = pool.map(lambda chunk: graphql(DETAILS % PR_FIELDS, *(f"ids[]={i}" for i in chunk))["nodes"], chunks)
-        return {pr["id"]: pr for page in pages for pr in page if pr}
+        prs = {pr["id"]: pr for page in pages for pr in page if pr}
+    for pr in prs.values():
+        pr["required"] = required_checks(pr["repository"]["nameWithOwner"], pr["baseRefName"])
+    return prs
+
+
+def required_checks(repo, base):
+    """The branch endpoint lists the required checks without admin rights; GraphQL's branchProtectionRule needs them."""
+    if (repo, base) not in _required:
+        try:
+            out = run(["gh", "api", f"repos/{repo}/branches/{base}", "--jq", ".protection.required_status_checks.contexts // []"], GH_TIMEOUT)
+            _required[repo, base] = json.loads(out)
+        except (RuntimeError, ValueError):
+            return []  # unknown this time, asked again on the next read
+    return _required[repo, base]
 
 
 def read_prs(full):
     """GitHub's quota is shared with every other gh call: one point finds out what changed, only that is read in full."""
     github_login()
+    if full:
+        _required.clear()
     marks = search_marks()
     known = {} if full else _github["prs"]
     prs = {i: known[i] for i, mark in marks.items() if i in known and mark == _github["marks"].get(i)}
@@ -387,9 +404,7 @@ def chk(cid, state, label, detail=""):
 def ci_check(pr):
     commits = pr["commits"]["nodes"]
     rollup = commits[0]["commit"]["statusCheckRollup"] if commits else None
-    if not rollup:
-        return chk("ci", "na", "Check yok")
-    contexts = rollup["contexts"]
+    contexts = rollup["contexts"] if rollup else {"totalCount": 0, "nodes": []}
     latest = {}
     for c in contexts["nodes"]:
         if (c.get("name") or c.get("context")) in AUTOMATION_STATUSES:
@@ -409,15 +424,18 @@ def ci_check(pr):
     cancelled = states.get("CANCELLED", set())
     running = set().union(*(n for s, n in states.items() if s in CHECK_RUNNING))
     failed = set().union(*(n for s, n in states.items() if s not in CHECK_OK | CHECK_RUNNING | {"CANCELLED"}))
+    # GitHub reports a required check only once it runs; until then the pull request cannot be merged.
+    missing = set(pr.get("required", ())) - AUTOMATION_STATUSES - {name for _, name in latest}
     parts = [f"{title}: {', '.join(sorted(names))}." for title, names in
-             (("Kırık", failed), ("İptal edilmiş, tekrar çalıştır", cancelled), ("Bekleyen", running)) if names]
+             (("Kırık", failed), ("İptal edilmiş, tekrar çalıştır", cancelled), ("Bekleyen", running),
+              ("Zorunlu ama sonuç gelmedi", missing)) if names]
     detail = " ".join(parts)
     if failed:
         return chk("ci", "fail", f"{len(failed)} kırık", detail)
     if cancelled:
         return chk("ci", "fail", f"{len(cancelled)} iptal", detail)
-    if running:
-        return chk("ci", "wait", f"{len(running)} bekliyor", detail)
+    if running or missing:
+        return chk("ci", "wait", f"{len(running | missing)} bekliyor", detail)
     if contexts["totalCount"] > len(contexts["nodes"]):
         return chk("ci", "unknown", "Bilinmiyor", f"{contexts['totalCount']} check'in yalnızca {len(contexts['nodes'])} tanesi okundu.")
     if not latest:
@@ -502,7 +520,12 @@ def automation_results(commit):
 
 
 def automation_check(pr, snap):
-    needed = "fail" if pr["repository"]["name"] in AUTOMATION_REPOS else "wait"
+    required = AUTOMATION_STATUSES & set(pr.get("required", ()))
+    listed = pr["repository"]["name"] in AUTOMATION_REPOS
+    needed = "fail" if required or listed else "wait"
+    # A base branch that requires only one of the suites does not wait for the other.
+    labels = [label for status, label in (("qa/smoke", "Smoke"), ("Automation Result", "Otomasyon"))
+              if listed or not required or status in required]
     commits = [n["commit"] for n in pr["history"]["nodes"]]
     head = automation_results(commits[-1]) if commits else {}
     states = {r["state"] for r in head.values()}
@@ -512,7 +535,7 @@ def automation_check(pr, snap):
         return chk("automation", "fail", "Kaldı", detail)
     if states & {"PENDING", "EXPECTED"}:
         return chk("automation", "wait", "Koşuyor", detail)
-    missing = [label for label in ("Smoke", "Otomasyon") if label not in head]
+    missing = [label for label in labels if label not in head]
     if not missing:
         return chk("automation", "pass", "Geçti", detail)
     if head:
@@ -526,13 +549,13 @@ def automation_check(pr, snap):
     if needed == "fail" and started and committed and started > committed and datetime.now(timezone.utc) - started < AUTOMATION_LIMIT:
         return chk("automation", "wait", "Koşuyor", f"Otomasyon başladı ({fmt_time(snap['automation_started'])}), sonucu bekleniyor.")
     earlier = next((r for r in map(automation_results, reversed(commits[:-1])) if r), None)
-    if earlier and len(earlier) == 2 and all(r["state"] == "SUCCESS" for r in earlier.values()):
+    if earlier and all(label in earlier for label in labels) and all(r["state"] == "SUCCESS" for r in earlier.values()):
         when = fmt_time(max(r["createdAt"] for r in earlier.values()))
         return chk("automation", needed, "Tekrar koş", f"Önceki commit'te geçmişti ({when}), sonrasında PR'a commit geldi.")
     if earlier:
         return chk("automation", needed, "Koşulacak", "Önceki commit'te geçmemişti, son commit'te sonuç yok.")
     if needed == "fail":
-        return chk("automation", "fail", "Koşulacak", "Son commit'te smoke ve otomasyon sonucu yok.")
+        return chk("automation", "fail", "Koşulacak", f"Son commit'te {' ve '.join(labels).lower()} sonucu yok.")
     return chk("automation", "na", "Gerekmiyor")
 
 

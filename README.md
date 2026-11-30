@@ -31,9 +31,9 @@ GitHub and Jira are read live while the page is open; nothing leaves your machin
    ```
 
    - `JIRA_SITE`: your Jira site; the page reads its cloud id from it at start.
-   - `AUTOMATION_REPOS`: the repositories whose pull requests must run smoke and automation (`qa/smoke` and
-     `Automation Result`). GitHub shows required checks only to admins, so the page cannot find them itself;
-     any other repository shows **Gerekmiyor** until a result arrives.
+   - `AUTOMATION_REPOS`: repositories whose pull requests must run smoke and automation (`qa/smoke` and
+     `Automation Result`) although their base branch does not require them. Where the branch protection requires
+     either check, the page finds it itself. Any other repository shows **Gerekmiyor** until a result arrives.
    - `JIRA_BOTS`: Jira accounts whose comments never count as a comment waiting for you.
 
 4. Start it and open http://127.0.0.1:8790:
