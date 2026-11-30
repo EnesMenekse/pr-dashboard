@@ -40,6 +40,8 @@ JIRA_BROWSE = f"https://{JIRA_SITE}/browse/"
 # Repositories that must run these statuses although their base branch does not require them.
 AUTOMATION_REPOS = env_set("AUTOMATION_REPOS")
 AUTOMATION_STATUSES = {"qa/smoke", "Automation Result"}
+# GitHub's merge button is on; UNSTABLE means only checks the branch does not require failed.
+MERGE_BUTTON_ON = {"CLEAN", "UNSTABLE", "HAS_HOOKS"}
 KEY_RE = re.compile(r"\b([A-Z][A-Z0-9]+-\d+)\b")
 GH_TIMEOUT = 60
 GITHUB_EVERY = 10
@@ -76,12 +78,12 @@ SEARCH = "query($q:String!,$after:String){search(query:$q,type:ISSUE,first:25,af
 DETAILS = "query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{%s}}}"
 # What tells that a pull request changed. A push, comment or review moves updatedAt; resolved threads and checks may not.
 MARK_FIELDS = """
- id updatedAt isDraft title mergeable headRefOid reviewThreads(last:50){totalCount nodes{isResolved}}
+ id updatedAt isDraft title mergeable mergeStateStatus headRefOid reviewThreads(last:50){totalCount nodes{isResolved}}
  commits(last:1){nodes{commit{status{contexts{context state createdAt}}
   statusCheckRollup{state contexts(first:1){checkRunCountsByState{state count}}}}}}
 """
 PR_FIELDS = """
- id number title url isDraft headRefName baseRefName mergeable reviewDecision
+ id number title url isDraft headRefName baseRefName mergeable mergeStateStatus reviewDecision
  repository{nameWithOwner name}
  reviewRequests(first:10){nodes{requestedReviewer{__typename ... on User{login} ... on Team{name} ... on Bot{login}}}}
  latestOpinionatedReviews(first:30){nodes{state submittedAt author{login __typename}}}
@@ -614,6 +616,20 @@ def pr_column(checks):
     return {**w, "sub": f"{same}/{len(checks)} PR" if show else ""}
 
 
+def merge_ready(group, pr_list, manual):
+    """GitHub lets every PR merge, reviews are done and the tests passed, if not on the last commit then on an earlier one."""
+    if not all(p.get("mergeStateStatus") in MERGE_BUTTON_ON and not p["isDraft"] for p in group):
+        return False
+    done = lambda c: c["state"] in ("pass", "na")
+    passed_before = lambda c: c["label"] == "Tekrar koş"
+    for p in pr_list:
+        comments, review, _, _, automation = p["checks"]
+        if not (done(comments) and done(review) and (done(automation) or passed_before(automation))):
+            return False
+    # A PASS report that still lists failed cases is red, rerun or not.
+    return done(manual) or passed_before(manual) and manual["state"] == "wait"
+
+
 def task_key(pr):
     m = KEY_RE.search(pr["title"]) or KEY_RE.search(pr["headRefName"])
     return m.group(1) if m else None
@@ -645,7 +661,8 @@ def build_tasks(prs, snapshot, me):
             "jira_status": (snap or {}).get("jira_status"), "jira_gate": gate,
             "last_comment": (snap or {}).get("last_other_comment"),
             "error": (snap or {}).get("error"), "fetched_at": (snap or {}).get("fetched_at"),
-            "group": "problem" if "fail" in states else "waiting" if states & {"wait", "unknown"} else "ready",
+            "group": "ready" if not gate and merge_ready(group, pr_list, own[0])
+            else "problem" if "fail" in states else "waiting" if states & {"wait", "unknown"} else "ready",
             "columns": columns, "own": own, "prs": pr_list,
         })
     tasks.sort(key=lambda t: (-sum(c["state"] == "fail" for c in t["columns"]), t["key"]))

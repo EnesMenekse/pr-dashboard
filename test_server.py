@@ -622,6 +622,21 @@ class Tasks(unittest.TestCase):
         self.assertEqual(server.build_tasks([{**good, "history": history({})}], {"SD-1": snap()}, ME)[0][0]["group"], "problem")
         self.assertEqual(server.build_tasks([good], {}, ME)[0][0]["group"], "waiting")
 
+    def test_a_task_github_lets_merge_is_ready_once_the_tests_passed(self):
+        good = pr(reviewDecision="APPROVED", mergeStateStatus="UNSTABLE", commits=checks(run("lint", "FAILURE")),
+                  history=history({"smoke": "SUCCESS", "auto": "SUCCESS"}),
+                  latestOpinionatedReviews={"nodes": [review(ALI, "APPROVED", "2026-11-19T10:00:00Z")]})
+        tested_before_last_commit = snap(manual_test={"result": "PASS", "at": "2026-11-19T11:00:00.000+0300"})
+        group = lambda p, s=tested_before_last_commit: server.build_tasks([p], {"SD-1": s}, ME)[0][0]["group"]
+        self.assertEqual(group(good), "ready")
+        self.assertEqual(group({**good, "mergeStateStatus": "BLOCKED"}), "problem")
+        self.assertEqual(group({**good, "isDraft": True}), "problem")
+        self.assertEqual(group({**good, "reviewDecision": "CHANGES_REQUESTED"}), "problem")
+        self.assertEqual(group({**good, "history": history({})}), "problem")
+        self.assertEqual(group(good, snap(manual_test={"result": "FAIL", "at": "2026-11-19T11:00:00.000+0300"})), "problem")
+        self.assertEqual(group(good, snap(manual_test={"result": "NONE", "at": None})), "problem")
+        self.assertEqual(group(good, snap(jira_gate="blocked")), "problem")
+
     def test_old_jira_data_is_marked(self):
         old = (datetime.now(timezone.utc) - timedelta(days=3)).isoformat()
         manual = server.build_tasks([pr()], {"SD-1": snap(fetched_at=old)}, ME)[0][0]["columns"][4]
