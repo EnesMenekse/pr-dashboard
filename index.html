@@ -95,6 +95,7 @@
   .is-draft { background: var(--draft); color: var(--on-state); }
   .is-na { background: var(--na); color: var(--slate); }
   .is-unknown { box-shadow: inset 0 0 0 1px var(--ink); }
+  .ready { grid-column: 2 / -1; padding-left: 18px; font-size: 15px; }
 
   .panel { margin: 0 0 14px 24px; padding: 4px 20px 16px; background: var(--wash); }
   .panel h3 { margin: 14px 0 4px; font-size: 15px; font-weight: 600; }
@@ -113,7 +114,8 @@
     .top { padding-top: 26px; }
     .head { display: none; }
     .grid.row { grid-template-columns: repeat(6, 1fr); align-items: stretch; padding: 14px 0; }
-    .name { grid-column: 1 / -1; margin-bottom: 6px; }
+    .name, .ready { grid-column: 1 / -1; }
+    .name { margin-bottom: 6px; }
     .cell .col { display: block; margin-left: 21px; font-size: 12.5px; font-weight: 500; }
     .panel { margin-left: 0; }
   }
@@ -223,7 +225,8 @@ function taskRow(t, columns) {
     icon('open'), el('span', {}, t.key));
   const row = el('div', { class: 'grid row' },
     el('div', { class: 'name' }, toggle, el('span', { class: 'title' }, t.title), t.jira_gate && el('span', { class: 'gate' }, 'Jira geçişi bloklu')),
-    ...t.columns.map(c => cell(c, labels[c.id])));
+    ...(t.group === 'ready' ? [el('div', { class: 'cell is-pass ready' }, el('span', { class: 'line' }, icon('pass'), "Merge'e hazır"))]
+      : t.columns.map(c => cell(c, labels[c.id]))));
   row.addEventListener('click', () => {
     if (!state.open.delete(t.key)) state.open.add(t.key);
     render();
