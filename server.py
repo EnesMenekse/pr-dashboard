@@ -61,7 +61,7 @@ REPORT_FOOTER = "Posted by manual-tester agent"
 REPORT_RE = re.compile(r"^Result: (NOT APPLICABLE|[A-Z-]+)", re.M)
 COUNTS_RE = re.compile(r"^Result: .*?(\d+) passed, (\d+) failed, (\d+) blocked, (\d+) mocked \((\d+) total\)", re.M)
 # A note the developer writes by hand when there is nothing to test; a report outranks it.
-NOT_NEEDED_RE = re.compile(r"\W*manual test(ing)? is not (needed|required)", re.I)
+NOT_NEEDED_RE = re.compile(r"\W*(manual test(ing)? is not (needed|required)|not required \|)", re.I)
 PENDING_RE = re.compile(r"Manual check required before Ready To Test: (\d+) case")
 AUTOMATION_RE = re.compile(r"^Automation (Started|Finished):", re.M)
 AUTOMATION_LIMIT = timedelta(hours=8)  # a run that never reports its end

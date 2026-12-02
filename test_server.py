@@ -338,6 +338,8 @@ class Jira(unittest.TestCase):
         def note(at, **who):
             return jira_comment(at, doc(para(text("Manual test is not needed for this task.", "strong")), para(text("No file under src/ changes."))), **who)
         self.assertEqual(self.entry(note("24T11:55:00"))["manual_test"], {"result": "NOT NEEDED", "at": "2026-11-24T11:55:00.000+0300"})
+        titled = {"type": "heading", "attrs": {"level": 1}, "content": [text("NOT REQUIRED | SD-1 | 2026-12-02 16:01")]}
+        self.assertEqual(self.result(jira_comment("24T11:55:00", doc(titled, para(text("Local QA: 7 passed."))))), "NOT NEEDED")
         self.assertEqual(self.result(note("24T11:55:00", name="Hasan")), "NONE")
         self.assertEqual(self.result(jira_comment("24T11:55:00", doc(para(text("Who says manual test is not needed?"))))), "NONE")
         self.assertEqual(self.result(report("20T10:00:00", "FAIL"), note("24T11:55:00")), "FAIL")
