@@ -77,8 +77,9 @@ CHECK_RUNNING = {"QUEUED", "IN_PROGRESS", "PENDING", "WAITING", "REQUESTED", "EX
 SEARCH = "query($q:String!,$after:String){search(query:$q,type:ISSUE,first:25,after:$after){pageInfo{hasNextPage endCursor} nodes{... on PullRequest{%s}}}}"
 DETAILS = "query($ids:[ID!]!){nodes(ids:$ids){... on PullRequest{%s}}}"
 # What tells that a pull request changed. A push, comment or review moves updatedAt; resolved threads and checks may not.
+# No mergeStateStatus here: GitHub computes it per PR, the search then nears its 10 s limit and answers 502.
 MARK_FIELDS = """
- id updatedAt isDraft title mergeable mergeStateStatus headRefOid reviewThreads(last:50){totalCount nodes{isResolved}}
+ id updatedAt isDraft title mergeable headRefOid reviewThreads(last:50){totalCount nodes{isResolved}}
  commits(last:1){nodes{commit{status{contexts{context state createdAt}}
   statusCheckRollup{state contexts(first:1){checkRunCountsByState{state count}}}}}}
 """
