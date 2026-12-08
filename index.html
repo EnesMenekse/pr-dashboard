@@ -344,7 +344,7 @@ $('theme').addEventListener('click', () => setTheme(document.documentElement.dat
 setTheme(document.documentElement.dataset.theme);
 
 load();
-setInterval(() => { if (!document.hidden) load(); }, 3000);
+setInterval(load, 3000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
 </script>
 </body>
